@@ -62,4 +62,89 @@ let map=[
 [0,0,0,0,0,0,0,0,0,0,0,0,0],
 [0,1,1,0,0,0,0,0,0,1,1,0,0],
 [0,1,1,0,0,0,0,0,0,1,1,0,0],
-[0,0,0,0,0,0,0,
+[0,0,0,0,0,0,0,0,0,0,0,0,0]
+];
+
+const player={x:6*TILE,y:11*TILE,dir:'up',speed:2};
+const enemy={x:6*TILE,y:0,dir:'down',speed:1,alive:true,timer:0};
+let bullets=[];
+
+function canMove(x,y){const tx=Math.floor(x/TILE),ty=Math.floor(y/TILE);return tx>=0&&ty>=0&&tx<SIZE&&ty<SIZE&&map[ty][tx]===0;}
+function shoot(owner){bullets.push({x:owner.x+TILE/2,y:owner.y+TILE/2,dir:owner.dir,owner});vibrate(20);}
+function hit(b,t){return b.x>t.x&&b.x<t.x+TILE&&b.y>t.y&&b.y<t.y+TILE;}
+
+function update(){
+  if(state!=='playing')return;
+  let nx=player.x,ny=player.y;
+  if(keys['ArrowUp']){ny-=player.speed;player.dir='up';}
+  if(keys['ArrowDown']){ny+=player.speed;player.dir='down';}
+  if(keys['ArrowLeft']){nx-=player.speed;player.dir='left';}
+  if(keys['ArrowRight']){nx+=player.speed;player.dir='right';}
+  if(canMove(nx,ny))player.x=nx,player.y=ny;
+  if(keys['fire']&&!bullets.find(b=>b.owner===player))shoot(player);
+
+  if(enemy.alive){enemy.timer++;let ex=enemy.x,ey=enemy.y;
+    if(enemy.dir==='up')ey-=enemy.speed;
+    if(enemy.dir==='down')ey+=enemy.speed;
+    if(enemy.dir==='left')ex-=enemy.speed;
+    if(enemy.dir==='right')ex+=enemy.speed;
+    if(canMove(ex,ey))enemy.x=ex,enemy.y=ey; else enemy.dir=['up','down','left','right'][Math.random()*4|0];
+    if(enemy.timer%120===0)shoot(enemy);
+  }
+
+  bullets.forEach((b,i)=>{
+    if(b.dir==='up')b.y-=4;
+    if(b.dir==='down')b.y+=4;
+    if(b.dir==='left')b.x-=4;
+    if(b.dir==='right')b.x+=4;
+    const tx=Math.floor(b.x/TILE),ty=Math.floor(b.y/TILE);
+    if(map[ty]?.[tx]===1){map[ty][tx]=0;vibrate(30);bullets.splice(i,1);return;}
+    if(map[ty]?.[tx]===5){vibrate([100,50,100]);state='gameover';}
+    if(b.owner!==player&&hit(b,player)){vibrate([200,100,200]);state='gameover';}
+    if(b.owner===player&&enemy.alive&&hit(b,enemy)){enemy.alive=false;vibrate(60);bullets.splice(i,1);}
+  });
+}
+
+function drawTank(tank,color){
+  // корпус
+  ctx.fillStyle=color; ctx.fillRect(tank.x+4,tank.y+4,TILE-8,TILE-8);
+  // колёса
+  ctx.fillStyle=shadeColor(color,-40);
+  ctx.fillRect(tank.x+2,tank.y+2,4,TILE-4);
+  ctx.fillRect(tank.x+TILE-6,tank.y+2,4,TILE-4);
+  // башня
+  ctx.fillStyle=shadeColor(color,-20);
+  if(tank.dir==='up'||tank.dir==='down') ctx.fillRect(tank.x+TILE/2-4,tank.y,8,TILE/2);
+  else ctx.fillRect(tank.x,tank.y+TILE/2-4,TILE/2,8);
+}
+
+function shadeColor(color, percent){
+  let f=parseInt(color.slice(1),16),t=percent<0?0:255,p=percent<0?percent*-1:percent;
+  let R=f>>16,G=f>>8&0x00FF,B=f&0x0000FF;
+  return "#"+(0x1000000+(Math.round((t-R)*p/100)+R)*0x10000+(Math.round((t-G)*p/100)+G)*0x100+(Math.round((t-B)*p/100)+B)).toString(16).slice(1);
+}
+
+function render(){
+  ctx.clearRect(0,0,BASE_SIZE,BASE_SIZE);
+  for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
+    if(map[y][x]===1){ctx.fillStyle='#b55239';ctx.fillRect(x*TILE,y*TILE,TILE,TILE);}
+    if(map[y][x]===5){ctx.fillStyle='gold';ctx.fillRect(x*TILE,y*TILE,TILE,TILE);}
+  }
+  drawTank(player,'#0f0');
+  if(enemy.alive)drawTank(enemy,'#f00');
+  bullets.forEach(b=>{
+    ctx.fillStyle=b.owner===player?'#0ff':'#f0f';
+    ctx.fillRect(b.x-2,b.y-2,4,4);
+  });
+  if(state==='gameover'){
+    ctx.fillStyle='rgba(0,0,0,0.7)'; ctx.fillRect(0,0,BASE_SIZE,BASE_SIZE);
+    ctx.fillStyle='#fff'; ctx.fillText('GAME OVER',160,200);
+  }
+}
+
+function loop(){update();render();requestAnimationFrame(loop);}
+loop();
+</script>
+
+</body>
+</html>
